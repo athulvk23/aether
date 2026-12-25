@@ -11,11 +11,36 @@ import { registerDailyFormSource } from './lib/daily-form.js'
 import './admin.css'
 import './coach.css'
 import './index.css'
+import '@fontsource-variable/space-grotesk'
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/jetbrains-mono'
+import './life/aether.css'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'
 import { startNetLog } from './lib/net-log.js'
 import { applyDisplay } from './lib/display-prefs.js'
+import { loadRemote, chooseLocal } from './lib/remote.js'
+import { useAetherStore } from './database/useAetherStore.ts'
+
+// AETHER — Life OS: initialize local-first private mode by default (no public account wall)
+try {
+  if (!localStorage.getItem('gym_owner') && !localStorage.getItem('gym_guest')) {
+    localStorage.setItem('gym_guest', '1')
+  }
+  const rawGym = localStorage.getItem('gym_state_v1')
+  if (!rawGym) {
+    localStorage.setItem(
+      'gym_state_v1',
+      JSON.stringify({ theme: 'dark', accent: 'violet', connLocal: false, weighIn: false, gifSize: 'mini' })
+    )
+  }
+  if (!window.location.hash || window.location.hash === '#/' || window.location.hash === '#') {
+    window.location.replace('#/aether/home')
+  }
+} catch {}
+
+void useAetherStore.getState().bootAether()
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 // A script that dies before the app draws would otherwise leave the boot logo lifting forever.
@@ -39,8 +64,15 @@ const render = () => createRoot(document.getElementById('root')).render(
 // The phone app first asks which build it is (lib/build-caps.js): openGym Offline must never show
 // a sync button, not even for a frame. The answer is a few milliseconds; a shell that never
 // answers still gets its app after a moment.
-if (MOBILE) Promise.race([initBuildCaps().catch(() => {}), new Promise(r => setTimeout(r, 700))]).then(render)
-else render()
+if (MOBILE) {
+  Promise.race([
+    Promise.all([
+      initBuildCaps().catch(() => {}),
+      loadRemote().then(r => (!r ? chooseLocal() : null)).catch(() => {}),
+    ]),
+    new Promise(r => setTimeout(r, 700)),
+  ]).then(render)
+} else render()
 
 // The photos and videos of custom exercises, in every build (the phone and the demo included):
 // uploads of what the server lacks, the local clean-up, and the plan's files kept offline.

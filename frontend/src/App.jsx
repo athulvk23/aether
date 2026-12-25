@@ -78,6 +78,9 @@ import Home from './views/Home.jsx'
 import { tintCss } from './lib/streak-icons.js'
 import Plan from './views/Plan.jsx'
 import Workout from './views/Workout.jsx'
+import { useAetherStore } from './database/useAetherStore.ts'
+import { AetherBottomDock, AetherGymSubBar, PinLockGate, isAetherRoute } from './life/AetherUI.tsx'
+import DashboardView from './life/DashboardView.tsx'
 
 // Screens most sessions never open (the Coach, the admin dashboard, photos, measurements, the
 // balance check) are their own chunks rather than part of the code every start parses: ~200 KB
@@ -120,6 +123,26 @@ const Muscles = lazyView(() => import('./views/Muscles.jsx'))
 // The community library of the server (views/Community.jsx): only with LIBRARY=on and the module on.
 const Community = lazyView(() => import('./views/Community.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
+const LifeLauncherView = lazyView(() => import('./life/LifeLauncherView.tsx'))
+const HabitsView = lazyView(() => import('./life/HabitsView.tsx'))
+const TasksView = lazyView(() => import('./life/TasksView.tsx'))
+const GoalsView = lazyView(() => import('./life/GoalsView.tsx'))
+const FinanceView = lazyView(() => import('./life/FinanceView.tsx'))
+const NutritionView = lazyView(() => import('./life/NutritionView.tsx'))
+const LearningView = lazyView(() => import('./life/LearningView.tsx'))
+const PersonalJournalView = lazyView(() => import('./life/PersonalJournalView.tsx'))
+const MemoriesView = lazyView(() => import('./life/MemoriesView.tsx'))
+const NetworkView = lazyView(() => import('./life/NetworkView.tsx'))
+const UnifiedCalendarView = lazyView(() => import('./life/UnifiedCalendarView.tsx'))
+const TodaysFocusView = lazyView(() => import('./life/TodaysFocusView.tsx'))
+const WeeklyInsightsView = lazyView(() => import('./life/WeeklyInsightsView.tsx'))
+const AetherSettingsView = lazyView(() => import('./life/AetherSettingsView.tsx'))
+const BattleView = lazyView(() => import('./life/BattleView.tsx'))
+const QuestBoardView = lazyView(() => import('./life/QuestBoardView.tsx'))
+const RewardStoreView = lazyView(() => import('./life/RewardStoreView.tsx'))
+const BodyProgressView = lazyView(() => import('./life/BodyProgressView.tsx'))
+const HealthInvestmentView = lazyView(() => import('./life/HealthInvestmentView.tsx'))
+const HowItWorksView = lazyView(() => import('./life/HowItWorksView.tsx'))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
 const Tour = lazy(loadTour)
@@ -199,6 +222,16 @@ function Shell() {
   const isGuest = useStore(s => s.isGuest())
   const needsMobileOnboarding = useStore(s => s.needsMobileOnboarding)
   const permSteps = useStore(s => s.permSteps)
+  const chooseLocalMode = useStore(s => s.chooseLocalMode)
+  useEffect(() => {
+    if (needsMobileOnboarding) {
+      Promise.resolve(chooseLocalMode?.()).finally(() => {
+        useStore.setState({ needsMobileOnboarding: false, permSteps: false })
+      })
+    } else if (permSteps) {
+      useStore.setState({ permSteps: false })
+    }
+  }, [needsMobileOnboarding, permSteps, chooseLocalMode])
   const langV = useLang()   // re-renders the whole shell when the language (pack) changes
   useEffect(() => { setNav(navigate) }, [navigate])
   // Android: Settings → Screen orientation (#821), this device's own choice.
@@ -219,8 +252,10 @@ function Shell() {
   // A preset key, or the user's own colour as '#rrggbb' (lib/accent.js), already checked. A
   // seasonal theme's colours stand in for it while that theme shows, and only when chosen
   // (Settings → Look & Home → Seasonal themes); the saved accent itself is never touched.
-  const accent = seasonAccent(S) || accentValue(S)
+  const accent = (!isAetherRoute(loc.pathname) && seasonAccent(S)) || accentValue(S)
+  const auraAccent = useAetherStore(s => s.db.profile.auraAccent)
   useEffect(() => { applyPrefs(S.theme, accent) }, [S.theme, accent])
+  useEffect(() => { document.documentElement.dataset.aetherAccent = auraAccent || 'violet' }, [auraAccent])
   // Settings → Icons: openGym's own or the emoji (components/Glyph.jsx, index.css .glyph).
   useEffect(() => { document.documentElement.dataset.icons = S.icons === 'emoji' ? 'emoji' : 'opengym' }, [S.icons])
   // Settings → Icons → your own streak flame and freeze: the tints around them come from their
@@ -394,7 +429,7 @@ function Shell() {
   useNfcTagLinks(setupDone)
   // A friend's routine link (components/RoutineShare.jsx): the same wait for the setup.
   useRoutineLinks(setupDone)
-  useTourOffer(setupDone, loadTour)
+  useTourOffer(setupDone && !isAetherRoute(loc.pathname), loadTour)
   // The boot screen in index.html covers the start; it goes once there is something to show.
   useEffect(() => { if (ready || authed) hideBoot() }, [ready, authed])
   if (!ready && !authed) return (
@@ -407,6 +442,29 @@ function Shell() {
 
   const view = l => (!authed ? <Login /> : needsMobileOnboarding ? <MobileOnboarding /> : permSteps ? <PermissionSteps /> : (
     <Routes location={l}>
+      <Route path="/" element={<Navigate to="/aether/home" replace />} />
+      <Route path="/aether/home" element={<DashboardView />} />
+      <Route path="/aether/battle" element={<BattleView />} />
+      <Route path="/aether/life" element={<LifeLauncherView />} />
+      <Route path="/aether/character" element={<BattleView initialSection="character" />} />
+      <Route path="/aether/quests" element={<QuestBoardView />} />
+      <Route path="/aether/rewards" element={<RewardStoreView />} />
+      <Route path="/aether/body" element={<BodyProgressView />} />
+      <Route path="/aether/health" element={<HealthInvestmentView />} />
+      <Route path="/aether/habits" element={<HabitsView />} />
+      <Route path="/aether/tasks" element={<TasksView />} />
+      <Route path="/aether/goals" element={<GoalsView />} />
+      <Route path="/aether/finance" element={<FinanceView />} />
+      <Route path="/aether/nutrition" element={<NutritionView />} />
+      <Route path="/aether/learning" element={<LearningView />} />
+      <Route path="/aether/journal" element={<PersonalJournalView />} />
+      <Route path="/aether/memories" element={<MemoriesView />} />
+      <Route path="/aether/network" element={<NetworkView />} />
+      <Route path="/aether/calendar" element={<UnifiedCalendarView />} />
+      <Route path="/aether/focus" element={<TodaysFocusView />} />
+      <Route path="/aether/insights" element={<WeeklyInsightsView />} />
+      <Route path="/aether/guide" element={<HowItWorksView />} />
+      <Route path="/aether/settings" element={<AetherSettingsView />} />
       <Route path="/home" element={<Home />} />
       {/* A module switched off (Settings → Modules, lib/modules.js) takes its screens with it: the
           route falls through to the catch-all redirect below. The data stays where it is. */}
@@ -445,27 +503,31 @@ function Shell() {
       {/* The dashboard decides for itself once the config is in, so a deep link survives the boot. */}
       {user && <Route path="/trainer" element={<Trainer />} />}
       {user && <Route path="/trainer/m/:id" element={<Trainer />} />}
-      <Route path="*" element={<Navigate to="/home" replace />} />
+      <Route path="*" element={<Navigate to="/aether/home" replace />} />
     </Routes>
   ))
   const showPreview = !!preview && preview !== loc.pathname && authed && !needsMobileOnboarding && !permSteps
+  const showGymSubBar = authed && !needsMobileOnboarding && !permSteps && !noTabs && !isAetherRoute(loc.pathname)
 
   return (
     <>
-      {/* One page per route, keyed on it: a view that throws is contained, and switching tabs
-          re-mounts the boundary, so the tab bar is always a way out. While an edge swipe back
-          is under way the page it goes back to sits underneath (Page `under`), and as the swipe
-          lands it simply stays: same key, same parent, so React keeps it instead of mounting
-          the route again. */}
+      <PinLockGate />
+      {showGymSubBar && (
+        <AetherGymSubBar
+          hasActiveWorkout={!!S.active}
+          onStartWorkout={() => {
+            if (S.active) navigate('/workout')
+            else startPickerSheet()
+          }}
+        />
+      )}
       <div id="app">
         <Page key={loc.pathname} loc={loc} render={view} motion={pageMotion(pathRef.current, loc.pathname, navType)} />
         {showPreview && <Page key={preview} loc={previewLoc(preview)} render={view} under scrollY={scrollPositions.get(preview) || 0} />}
       </div>
-      {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
-          would ride along with the page for the length of it. Decides for itself when to show —
-          including on the sign-in screen, when the server has just ended the session. */}
-      <SyncBanner />
-      {!noTabs && <TabBar onStart={startOrPreview} onPick={startPickerSheet} />}
+      {!isAetherRoute(loc.pathname) && <SyncBanner />}
+      {!noTabs && authed && <AetherBottomDock />}
+      {!noTabs && !authed && <TabBar onStart={startOrPreview} onPick={startPickerSheet} />}
       {!noTabs && authed && <ScrollTopButton off={loc.pathname === '/workout'} path={loc.pathname} />}
       <RestTimer />
       {/* A circuit's clock, the whole screen (lib/circuit.js): opened from its card in the workout. */}
@@ -476,7 +538,7 @@ function Shell() {
       {tour && authed && <Suspense fallback={null}><Tour /></Suspense>}
       {/* Seasonal decoration (lib/seasonal.js): nothing, and nothing loaded, out of season. Never
           over a running workout or the first-launch screens. */}
-      {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer hidden={inWorkout || loc.pathname === '/workout'} />}
+      {authed && !needsMobileOnboarding && !permSteps && <SeasonalLayer suppressChristmas hidden={inWorkout || loc.pathname === '/workout' || isAetherRoute(loc.pathname)} />}
       {/* Your year in openGym (components/WrappedEntry.jsx): nothing loaded until it is opened. */}
       {authed && isOn(S, 'motivation') && <WrappedLayer ready={setupDone} />}
     </>

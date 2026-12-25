@@ -30,7 +30,7 @@ let firstVisible = null
 
 /** The screen-wide layer (the spider, the witch, the snow). `hidden` on the workout screen, where a
     theme draws only what its "Also during workouts" switch allows (`workout`), if anything. */
-export function SeasonalLayer({ hidden = false }) {
+export function SeasonalLayer({ hidden = false, suppressChristmas = false }) {
   const id = useSeason()
   const inWorkout = useStore(s => seasonInWorkout(s.S))
   if (id && firstVisible === null) firstVisible = !hidden
@@ -41,7 +41,7 @@ export function SeasonalLayer({ hidden = false }) {
     if (id) de.dataset.season = id
     else delete de.dataset.season
   }, [id])
-  if (!id || !LOADERS[id]) return null
+  if (!id || !LOADERS[id] || (suppressChristmas && id === 'christmas')) return null
   const { Layer } = modOf(id)
   return <Suspense fallback={null}><Layer hidden={hidden} fresh={firstVisible} workout={hidden && inWorkout} /></Suspense>
 }
@@ -52,7 +52,7 @@ export function SeasonalLayer({ hidden = false }) {
 export function SeasonDeco({ spot, workout = false }) {
   const season = useSeason()
   const inWorkout = useStore(s => seasonInWorkout(s.S))
-  const id = workout && !inWorkout ? null : season
+  const id = (workout && !inWorkout) || (season === 'christmas' && spot !== 'home-advent') ? null : season
   if (!id || !LOADERS[id]) return null
   const { Deco } = modOf(id)
   return <Suspense fallback={null}><Deco spot={spot} /></Suspense>
